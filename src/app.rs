@@ -254,9 +254,7 @@ impl App {
         self.rows.clear();
         self.rows
             .extend((0..procs.len()).filter(|&i| matches(&procs[i], &filter)));
-        let (sort, descending) = (self.sort, self.descending);
-        self.rows
-            .sort_unstable_by(|&a, &b| order(&procs[a], &procs[b], sort, descending));
+        sort(&mut self.rows, procs, self.sort, self.descending);
         if self.selected.is_some() && self.selected_row().is_none() {
             self.select(old_row.unwrap_or(0));
         }
@@ -338,7 +336,7 @@ fn matches(p: &ProcRow, lowercase_filter: &str) -> bool {
         || p.pid.to_string().contains(lowercase_filter)
 }
 
-fn order(a: &ProcRow, b: &ProcRow, key: SortKey, descending: bool) -> Ordering {
+fn sort(rows: &mut [usize], procs: &[ProcRow], key: SortKey, descending: bool) {
     let directed = |o: Ordering| if descending { o.reverse() } else { o };
     // Unknown is not a small number: it goes last whichever way we sort.
     fn known_first<T>(a: Option<T>, b: Option<T>, cmp: impl Fn(T, T) -> Ordering) -> Ordering {
@@ -349,15 +347,26 @@ fn order(a: &ProcRow, b: &ProcRow, key: SortKey, descending: bool) -> Ordering {
             (None, None) => Ordering::Equal,
         }
     }
+    // The sorts below are stable, so this decides ties and keeps idle
+    // processes from swapping places.
+    rows.sort_unstable_by_key(|&i| procs[i].pid);
     match key {
-        SortKey::Cpu => known_first(a.cpu, b.cpu, |a, b| directed(a.total_cmp(&b))),
-        SortKey::Memory => known_first(a.mem, b.mem, |a, b| directed(a.cmp(&b))),
-        SortKey::Pid => directed(a.pid.cmp(&b.pid)),
-        SortKey::User => directed(a.user.cmp(&b.user)),
-        SortKey::Name => directed(a.name.to_lowercase().cmp(&b.name.to_lowercase())),
+        SortKey::Cpu => rows.sort_by(|&a, &b| {
+            known_first(procs[a].cpu, procs[b].cpu, |a, b| directed(a.total_cmp(&b)))
+        }),
+        SortKey::Memory => rows
+            .sort_by(|&a, &b| known_first(procs[a].mem, procs[b].mem, |a, b| directed(a.cmp(&b)))),
+        SortKey::Pid if descending => rows.reverse(),
+        SortKey::Pid => {}
+        SortKey::User => rows.sort_by(|&a, &b| directed(procs[a].user.cmp(&procs[b].user))),
+        // Lowercasing inside a comparison would do it thousands of times.
+        SortKey::Name => {
+            rows.sort_by_cached_key(|&i| procs[i].name.to_lowercase());
+            if descending {
+                rows.reverse();
+            }
+        }
     }
-    // A fixed tie-break keeps idle processes from swapping places.
-    .then(a.pid.cmp(&b.pid))
 }
 
 #[cfg(test)]
