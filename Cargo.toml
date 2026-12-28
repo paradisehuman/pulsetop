@@ -21,3 +21,6 @@ sysinfo = "0.40"
 [profile.release]
 lto = true
 codegen-units = 1
+# A panic on any thread restores the terminal and ends the program, instead of
+# leaving the interface running without that thread.
+panic = "abort"

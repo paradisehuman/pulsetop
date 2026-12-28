@@ -5,6 +5,7 @@
 //! [`ui`] draws what [`app`] holds.
 
 pub mod app;
+pub mod cli;
 pub mod format;
 pub mod model;
 pub mod process;
