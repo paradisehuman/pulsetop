@@ -7,7 +7,8 @@ use std::io;
 mod linux;
 #[cfg(any(target_os = "linux", test))]
 mod linux_parse;
-#[cfg(any(target_os = "linux", test))]
+#[cfg(target_os = "macos")]
+mod macos;
 mod users;
 
 #[cfg(not(any(target_os = "linux", target_os = "macos")))]
@@ -23,20 +24,18 @@ pub fn native() -> io::Result<Box<dyn Source>> {
     #[cfg(target_os = "linux")]
     return Ok(Box::new(linux::Linux::new()?));
     #[cfg(target_os = "macos")]
-    return Err(io::Error::from(io::ErrorKind::Unsupported));
+    return Ok(Box::new(macos::MacOs::new()?));
 }
 
 /// When `pid` started, in the unit of [`crate::model::RawProc::start`].
 /// `None` if it is gone or may not be inspected.
-#[cfg_attr(target_os = "macos", allow(unused_variables))]
 pub fn start_time(pid: i32) -> Option<u64> {
     #[cfg(target_os = "linux")]
     return linux::start_time(pid);
     #[cfg(target_os = "macos")]
-    return None;
+    return macos::start_time(pid);
 }
 
-#[cfg(target_os = "linux")]
 fn load_average() -> [f64; 3] {
     let mut load = [0.0; 3];
     // SAFETY: the array has room for the three values asked for.
