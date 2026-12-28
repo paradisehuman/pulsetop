@@ -246,7 +246,9 @@ fn io_line(
 
 fn draw_processes(frame: &mut Frame, area: Rect, app: &mut App) {
     let (shown, all) = app.counts();
-    let count = if shown == all {
+    let count = if app.snapshot.is_none() {
+        " Processes ".to_owned()
+    } else if shown == all {
         format!(" {all} processes ")
     } else {
         format!(" {shown} of {all} processes ")
@@ -557,5 +559,12 @@ mod tests {
         assert!(!screen(&mut app(), 100, 30).contains("DEMO DATA"));
         let mut app = App::new(Duration::from_secs(1), true);
         assert!(screen(&mut app, 100, 30).contains("DEMO DATA"));
+    }
+
+    #[test]
+    fn before_the_first_reading_nothing_is_claimed() {
+        let mut app = App::new(Duration::from_secs(1), false);
+        let s = screen(&mut app, 100, 30);
+        assert!(s.contains("Reading…") && !s.contains("0 processes"), "{s}");
     }
 }
