@@ -103,6 +103,8 @@ fn panel(title: impl Into<Line<'static>>) -> Block<'static> {
     Block::bordered()
         .border_type(BorderType::Rounded)
         .border_style(DIM)
+        // Without a colour of its own, a title takes the border's.
+        .title_style(Style::new().fg(Color::Reset))
         .title(title)
 }
 
