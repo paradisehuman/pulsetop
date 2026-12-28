@@ -1,0 +1,22 @@
+[package]
+name = "pulsetop"
+version = "0.1.0"
+edition = "2021"
+description = "A terminal system monitor written in Rust"
+license = "MIT"
+repository = "https://github.com/paradisehuman/pulsetop"
+readme = "README.md"
+keywords = ["monitor", "terminal", "tui", "system", "top"]
+categories = ["command-line-utilities"]
+
+[dependencies]
+libc = "0.2"
+ratatui = "0.30"
+signal-hook = "0.4"
+
+[dev-dependencies]
+sysinfo = "0.40"
+
+[profile.release]
+lto = true
+codegen-units = 1
