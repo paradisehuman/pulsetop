@@ -8,5 +8,6 @@ pub mod app;
 pub mod format;
 pub mod model;
 pub mod rates;
+pub mod sampler;
 pub mod source;
 pub mod ui;
