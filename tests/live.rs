@@ -48,3 +48,22 @@ fn start_time_matches_the_sample_and_is_none_for_a_missing_process() {
     assert_eq!(source::start_time(me), Some(row.start));
     assert_eq!(source::start_time(i32::MAX), None);
 }
+
+/// A program that has dropped privileges is "not dumpable", and Linux then
+/// shows its files in /proc as owned by root.
+#[cfg(target_os = "linux")]
+#[test]
+fn the_owner_is_right_for_a_process_that_dropped_privileges() {
+    let mut src = source::native().unwrap();
+    let me = std::process::id() as i32;
+    let mut owner = || {
+        let s = src.sample().unwrap();
+        s.procs.iter().find(|p| p.pid == me).unwrap().user.clone()
+    };
+    let before = owner();
+    // SAFETY: prctl with these arguments only sets a flag on this process.
+    unsafe { libc::prctl(libc::PR_SET_DUMPABLE, 0) };
+    let after = owner();
+    unsafe { libc::prctl(libc::PR_SET_DUMPABLE, 1) };
+    assert_eq!(before, after);
+}

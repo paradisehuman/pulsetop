@@ -35,17 +35,21 @@ impl Linux {
             let Some(pid) = entry.file_name().to_str().and_then(|n| n.parse().ok()) else {
                 continue;
             };
+            // The directory, not the files in it: those look like root's when
+            // the process has dropped privileges.
+            let Ok(directory) = entry.metadata() else {
+                continue;
+            };
             // Processes come and go while we read. One that is gone is skipped.
-            if let Some(p) = self.process(pid) {
+            if let Some(p) = self.process(pid, directory.uid()) {
                 procs.push(p);
             }
         }
         Ok(procs)
     }
 
-    fn process(&mut self, pid: i32) -> Option<RawProc> {
+    fn process(&mut self, pid: i32, uid: u32) -> Option<RawProc> {
         let mut file = File::open(format!("/proc/{pid}/stat")).ok()?;
-        let uid = file.metadata().ok()?.uid();
         read_lossy(&mut file, &mut self.buf).ok()?;
         let stat = parse::process(&self.buf)?;
         Some(RawProc {
