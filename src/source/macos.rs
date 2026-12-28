@@ -16,6 +16,8 @@ use std::{io, mem, ptr, slice};
 
 pub struct MacOs {
     host: libc::mach_port_t,
+    /// Who we are. Only root may look into other people's processes.
+    euid: u32,
     page_size: u64,
     mem_total: u64,
     /// Mach time to nanoseconds: 1/1 on Intel, 125/3 on Apple silicon.
@@ -41,6 +43,8 @@ impl MacOs {
         }
         Ok(Self {
             host,
+            // SAFETY: geteuid cannot fail and has no preconditions.
+            euid: unsafe { libc::geteuid() },
             // SAFETY: sysconf takes a plain integer.
             page_size: unsafe { libc::sysconf(libc::_SC_PAGESIZE) } as u64,
             mem_total: sysctl_value(c"hw.memsize")?,
@@ -140,7 +144,9 @@ impl MacOs {
         sysctl_bytes(&mib, &mut self.buf)?;
         let mut procs = Vec::with_capacity(self.buf.len() / kinfo::SIZE);
         for entry in self.buf.as_chunks().0.iter().map(kinfo::parse) {
-            let usage = usage(entry.pid);
+            // Asking anyway would be refused, but only after a system call.
+            let readable = self.euid == 0 || self.euid == entry.uid;
+            let usage = readable.then(|| usage(entry.pid)).flatten();
             let (numer, denom) = self.timebase;
             procs.push(RawProc {
                 pid: entry.pid,
