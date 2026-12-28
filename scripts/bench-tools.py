@@ -5,8 +5,10 @@
 
 Each program runs in its own 120x40 pseudo-terminal, refreshing once a second,
 all at the same time so that they see the same processes and the same load.
-The totals come from the kernel when a program ends, so starting up is
-included. Tools that are not installed are skipped.
+CPU time comes from the kernel when a program ends, so starting up is
+included. Memory is what is resident at the end of the run. The kernel's peak
+figure is no use here: it includes this script, which each program replaces.
+Tools that are not installed are skipped.
 """
 
 import fcntl
@@ -16,12 +18,13 @@ import select
 import shutil
 import signal
 import struct
+import subprocess
 import sys
 import tempfile
 import termios
 import time
 
-SECONDS = float(sys.argv[1]) if len(sys.argv) > 1 else 40
+SECONDS = float(sys.argv[1]) if len(sys.argv) > 1 else 45
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOOLS = {
     "pulsetop": [os.path.join(ROOT, "target/release/pulsetop")],
@@ -42,6 +45,13 @@ def start(command, config):
     return pid, fd
 
 
+def resident_mb(pid):
+    if sys.platform == "darwin":
+        return int(subprocess.check_output(["ps", "-o", "rss=", "-p", str(pid)])) / 1024
+    with open(f"/proc/{pid}/status") as status:
+        return next(int(l.split()[1]) for l in status if l.startswith("VmRSS")) / 1024
+
+
 def main():
     running = {}
     with tempfile.TemporaryDirectory() as config:
@@ -59,16 +69,17 @@ def main():
                     written[by_fd[fd]] += len(os.read(fd, 1 << 16))
                 except OSError:
                     sys.exit(f"{by_fd[fd]} ended early")
-        print(f"{'':<10}{'CPU':>8}{'peak memory':>14}{'sent to terminal':>19}")
+        print(f"{'':<10}{'CPU':>8}{'memory':>12}{'sent to terminal':>19}")
         for name, (pid, fd) in running.items():
+            memory = resident_mb(pid)
             os.kill(pid, signal.SIGKILL)
-            _, _, usage = os.wait4(pid, 0)
+            # Before waiting: macOS keeps a program from exiting while output
+            # it wrote is still unread.
             os.close(fd)
+            _, _, usage = os.wait4(pid, 0)
             cpu = (usage.ru_utime + usage.ru_stime) / SECONDS * 100
-            unit = 1 if sys.platform == "darwin" else 1024
-            memory = usage.ru_maxrss * unit / 2**20
             sent = written[name] / SECONDS / 1024
-            print(f"{name:<10}{cpu:>7.2f}%{memory:>11.1f} MB{sent:>14.1f} KB/s")
+            print(f"{name:<10}{cpu:>7.2f}%{memory:>9.1f} MB{sent:>14.1f} KB/s")
 
 
 main()
