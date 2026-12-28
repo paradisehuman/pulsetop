@@ -7,6 +7,7 @@
 pub mod app;
 pub mod format;
 pub mod model;
+pub mod process;
 pub mod rates;
 pub mod sampler;
 pub mod source;
