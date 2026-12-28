@@ -53,21 +53,23 @@ for those. Run it with `sudo` to see everything.
 ## How it works
 
 ```mermaid
-flowchart LR
-    subgraph sampler thread
-        S["Source<br/>macOS · Linux · demo"] -- "raw counters" --> R["rates<br/>pure arithmetic"]
+flowchart TB
+    subgraph T1 [Sampler thread]
+        S["<b>source</b><br/>macOS, Linux or demo"] -- raw counters --> R["<b>rates</b><br/>pure arithmetic"]
     end
-    subgraph terminal thread
-        K[key presses]
+    subgraph T2 [Input thread]
+        K["<b>key presses</b>"]
     end
-    subgraph main thread
-        Q([event queue]) --> A["App<br/>sort, filter, selection"] --> U["ui<br/>draws one frame"]
-    end
-    R -- "snapshot" --> Q
+    R -- snapshot --> Q
     K --> Q
-    A -. "new interval" .-> S
-    A -. "SIGTERM, after y" .-> P[process]
+    subgraph T3 [Main thread]
+        Q(["event queue"]) --> A["<b>app</b><br/>sort, filter, selection"]
+        A --> U["<b>ui</b><br/>draws one frame"]
+        A -. after y .-> P["<b>process</b><br/>checks again, sends SIGTERM"]
+    end
 ```
+
+The only thing that flows back is a new refresh rate, from `app` to the sampler.
 
 | File | Job |
 |---|---|
