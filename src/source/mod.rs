@@ -3,6 +3,7 @@
 use crate::model::RawSample;
 use std::io;
 
+pub mod demo;
 #[cfg(target_os = "linux")]
 mod linux;
 #[cfg(any(target_os = "linux", test))]
