@@ -7,7 +7,7 @@ CPU, memory, swap, network and disk use, and lets you sort, filter and end
 processes.
 
 It reads every number from the operating system itself instead of through a
-library. That makes it small (one binary under 1 MB) and is where most of the
+library. That makes it small (one binary of about 1 MB) and is where most of the
 interesting decisions below come from.
 
 ![pulsetop showing invented demo data](docs/demo.gif)
